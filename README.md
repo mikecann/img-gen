@@ -75,6 +75,8 @@ The first launch builds the app. Later launches reuse the build.
 
 Type a prompt and press Enter or click **Generate**. Shift+Enter adds a new line. You can attach a reference image, choose a model, aspect ratio and image size, and request one to four variations.
 
+After the first result, each new prompt edits the most recent image (the last variation of the latest result) unless you attach an image or annotate one. To start from scratch, close and reopen the app.
+
 Click the pen on a result to annotate it, then **Done** to use those marks with your next prompt. Click download to save the result into the folder you opened, or drag it out to save it elsewhere.
 
 ## Development
@@ -95,7 +97,7 @@ Electrobun is pinned to 1.18.1 because this app uses its Bun and React API. Upda
 
 ## Troubleshooting
 
-If the app reports a missing API key, check `.env` beside `package.json`, then close and relaunch it. You can also provide `OPENROUTER_API_KEY` as an environment variable.
+If the app reports a missing API key, check `.env` beside `package.json`, then close and relaunch it. You can also provide `OPENROUTER_API_KEY` as an environment variable, but only if `.env` doesn't set it. A line in `.env`, even an empty one, replaces it.
 
 If a model is rate-limited, the app tries the other built-in image models. Other errors appear in the chat. Generation requests time out after 90 seconds.
 
