@@ -38,4 +38,6 @@ export type ImgGenRPC = {
 export type SseEvent =
   | { kind: "generating"; jobId: string }
   | { kind: "imageResult"; jobId: string; image: GeneratedImage }
-  | { kind: "imageError"; jobId: string; error: string };
+  | { kind: "imageError"; jobId: string; error: string }
+  // Sent once after every variation of a job has landed or failed.
+  | { kind: "done"; jobId: string };

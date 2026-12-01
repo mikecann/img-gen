@@ -244,13 +244,15 @@ export function AnnotationModal({
     const img = imageRef.current;
     if (!img) return onDone(imageDataUrl);
 
-    // Composite: draw original image then annotations onto a full-res canvas
+    // Composite: draw original image then annotations onto a full-res canvas.
+    // Annotations are in on-screen coordinates, so scale them up to match.
     const out = document.createElement("canvas");
-    out.width = imgSize.w;
-    out.height = imgSize.h;
+    out.width = img.naturalWidth;
+    out.height = img.naturalHeight;
     const ctx = out.getContext("2d");
     if (!ctx) return onDone(imageDataUrl);
-    ctx.drawImage(img, 0, 0, imgSize.w, imgSize.h);
+    ctx.drawImage(img, 0, 0, out.width, out.height);
+    ctx.scale(out.width / imgSize.w, out.height / imgSize.h);
     redraw(ctx, annotations, brushSize);
     onDone(out.toDataURL("image/png"));
   };
