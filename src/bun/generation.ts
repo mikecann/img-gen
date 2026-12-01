@@ -55,17 +55,23 @@ export function buildRequestBody({
 }
 
 export function extractImage(data: {
-  choices: Array<{
+  choices?: Array<{
     message: { images?: Array<{ image_url: { url: string } }>; content?: string };
   }>;
+  error?: { message?: string; code?: number | string };
 }): GenerateOneResult {
-  const message = data.choices[0].message;
+  // OpenRouter can answer 200 with only an error object (a provider failure).
+  const message = data.choices?.[0]?.message;
+  if (!message) {
+    // The code is kept in the text, so a 429 sent this way still falls back to the next model.
+    const code = data.error?.code ? ` (code ${data.error.code})` : "";
+    throw new Error(`No image in response${code}: ${data.error?.message ?? "the response had no choices"}`);
+  }
   if (!message.images?.length)
     throw new Error(`No image in response. Model said: ${message.content ?? "(nothing)"}`);
-  return {
-    b64: message.images[0].image_url.url.split(",", 2)[1],
-    comment: message.content?.trim() ?? "",
-  };
+  const b64 = message.images[0].image_url?.url?.split(",", 2)[1];
+  if (!b64) throw new Error("No image in response: the image data was empty");
+  return { b64, comment: message.content?.trim() ?? "" };
 }
 
 export function filterImageModels(models: OpenRouterModel[]): { id: string; name: string }[] {

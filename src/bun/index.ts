@@ -107,6 +107,8 @@ async function runGeneration(params: GenerateParams) {
   } catch (err) {
     // Outer catch - unexpected crash before or between iterations
     broadcastSse({ kind: "imageError", jobId, error: `Unexpected error: ${err}` });
+  } finally {
+    broadcastSse({ kind: "done", jobId });
   }
 }
 

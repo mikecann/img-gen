@@ -216,6 +216,9 @@ export function App() {
   const [pendingAnnotatedInput, setPendingAnnotatedInput] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // The job that owns isGenerating, and a guard set before handleSend's first await.
+  const currentJobRef = useRef<string | null>(null);
+  const sendingRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -226,7 +229,8 @@ export function App() {
     rpc.request.getModels().then((list) => {
       if (list.length > 0) {
         setModels(list);
-        setModel(list[0].id);
+        // Keep the default (or a model picked while the list loaded) when it's offered.
+        setModel((current) => (list.some((m) => m.id === current) ? current : list[0].id));
       }
     });
 
@@ -235,26 +239,36 @@ export function App() {
       es = new EventSource(eventsUrl);
       es.onmessage = (ev) => {
         const event = JSON.parse(ev.data) as SseEvent;
+        // A job sends one imageResult or imageError per variation, then done.
+        // Only done ends the job, and only the current job frees Generate.
         if (event.kind === "generating") {
-          setIsGenerating(true);
+          if (event.jobId === currentJobRef.current) setIsGenerating(true);
         } else if (event.kind === "imageResult") {
           setMessages((prev) =>
             prev.map((m) =>
               m.role === "assistant" && m.jobId === event.jobId
-                ? { ...m, images: [...m.images, event.image], isGenerating: false }
+                ? { ...m, images: [...m.images, event.image] }
                 : m,
             ),
           );
-          setIsGenerating(false);
         } else if (event.kind === "imageError") {
           setMessages((prev) =>
             prev.map((m) =>
               m.role === "assistant" && m.jobId === event.jobId
-                ? { ...m, error: event.error, isGenerating: false }
+                ? { ...m, error: event.error }
                 : m,
             ),
           );
-          setIsGenerating(false);
+        } else if (event.kind === "done") {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.role === "assistant" && m.jobId === event.jobId ? { ...m, isGenerating: false } : m,
+            ),
+          );
+          if (event.jobId === currentJobRef.current) {
+            sendingRef.current = false;
+            setIsGenerating(false);
+          }
         }
       };
       es.onerror = () => {
@@ -273,7 +287,8 @@ export function App() {
   const getLastServeUrl = (): string | undefined => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i];
-      if (m.role === "assistant" && m.images.length > 0 && !m.error)
+      // A job where one variation failed still has good images to refine.
+      if (m.role === "assistant" && m.images.length > 0)
         return m.images[m.images.length - 1].serveUrl;
     }
     return undefined;
@@ -281,8 +296,21 @@ export function App() {
 
   const handleSend = async () => {
     const trimmed = prompt.trim();
-    if (!trimmed || isGenerating) return;
+    // isGenerating only changes after the await below, so a double-click or
+    // Enter then click would otherwise send two paid jobs.
+    if (!trimmed || isGenerating || sendingRef.current) return;
+    // Held until this job's done event (or the RPC failing), not just until the state
+    // update is queued: React may not have re-rendered by the next click.
+    sendingRef.current = true;
+    try {
+      await sendPrompt(trimmed);
+    } catch (err) {
+      sendingRef.current = false;
+      throw err;
+    }
+  };
 
+  const sendPrompt = async (trimmed: string) => {
     const jobId = randomId();
     const userMsgId = randomId();
     const assistantMsgId = randomId();
@@ -323,6 +351,7 @@ export function App() {
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
     setPrompt("");
     setAttachedImage(null);
+    currentJobRef.current = jobId;
     setIsGenerating(true);
 
     // generate() returns immediately with {jobId} - results arrive via SSE.
@@ -335,7 +364,10 @@ export function App() {
             m.id === assistantMsgId ? { ...m, error: String(err), isGenerating: false } : m,
           ),
         );
-        setIsGenerating(false);
+        if (currentJobRef.current === jobId) {
+          sendingRef.current = false;
+          setIsGenerating(false);
+        }
       });
   };
 

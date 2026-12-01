@@ -1,7 +1,11 @@
 Dim sFolder, sDir, oShell, fso
 Dim envFilePath, envStream, envLine, eqPos, envKey, envVal
 
-sFolder = WScript.Arguments(0)
+If WScript.Arguments.Count > 0 Then
+    sFolder = WScript.Arguments(0)
+Else
+    sFolder = CreateObject("WScript.Shell").CurrentDirectory
+End If
 sDir = Left(WScript.ScriptFullName, InStrRev(WScript.ScriptFullName, "\") - 1)
 
 Set oShell = CreateObject("WScript.Shell")
