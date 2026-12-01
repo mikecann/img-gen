@@ -265,7 +265,10 @@ export function App() {
               m.role === "assistant" && m.jobId === event.jobId ? { ...m, isGenerating: false } : m,
             ),
           );
-          if (event.jobId === currentJobRef.current) setIsGenerating(false);
+          if (event.jobId === currentJobRef.current) {
+            sendingRef.current = false;
+            setIsGenerating(false);
+          }
         }
       };
       es.onerror = () => {
@@ -296,11 +299,14 @@ export function App() {
     // isGenerating only changes after the await below, so a double-click or
     // Enter then click would otherwise send two paid jobs.
     if (!trimmed || isGenerating || sendingRef.current) return;
+    // Held until this job's done event (or the RPC failing), not just until the state
+    // update is queued: React may not have re-rendered by the next click.
     sendingRef.current = true;
     try {
       await sendPrompt(trimmed);
-    } finally {
+    } catch (err) {
       sendingRef.current = false;
+      throw err;
     }
   };
 
@@ -358,7 +364,10 @@ export function App() {
             m.id === assistantMsgId ? { ...m, error: String(err), isGenerating: false } : m,
           ),
         );
-        if (currentJobRef.current === jobId) setIsGenerating(false);
+        if (currentJobRef.current === jobId) {
+          sendingRef.current = false;
+          setIsGenerating(false);
+        }
       });
   };
 

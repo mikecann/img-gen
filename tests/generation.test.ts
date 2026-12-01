@@ -70,6 +70,8 @@ describe("extractImage", () => {
 
   it("reports the provider's error when a 200 body has no choices", () => {
     expect(() => extractImage({ error: { message: "provider down", code: 502 } })).toThrow(/provider down/);
+    // generateWithFallback treats any error mentioning 429 as a rate limit.
+    expect(() => extractImage({ error: { message: "rate limited", code: 429 } })).toThrow(/429/);
   });
 
   it("refuses an empty image payload", () => {

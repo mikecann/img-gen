@@ -62,8 +62,11 @@ export function extractImage(data: {
 }): GenerateOneResult {
   // OpenRouter can answer 200 with only an error object (a provider failure).
   const message = data.choices?.[0]?.message;
-  if (!message)
-    throw new Error(`No image in response: ${data.error?.message ?? "the response had no choices"}`);
+  if (!message) {
+    // The code is kept in the text, so a 429 sent this way still falls back to the next model.
+    const code = data.error?.code ? ` (code ${data.error.code})` : "";
+    throw new Error(`No image in response${code}: ${data.error?.message ?? "the response had no choices"}`);
+  }
   if (!message.images?.length)
     throw new Error(`No image in response. Model said: ${message.content ?? "(nothing)"}`);
   const b64 = message.images[0].image_url?.url?.split(",", 2)[1];
