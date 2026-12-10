@@ -1,10 +1,9 @@
 // Pure generation logic - no Bun/Electrobun dependencies, fully testable.
 
-export const MODELS = [
-  "google/gemini-3.1-flash-image-preview",
-  "google/gemini-2.5-flash-image",
-  "google/gemini-3-pro-image-preview",
-];
+import { OFFLINE_MODELS, sortImageModels } from "../shared/models.js";
+
+// Only used when the live list can't be loaded. See src/shared/models.ts.
+export const MODELS = OFFLINE_MODELS.map((m) => m.id);
 
 export const API_URL = "https://openrouter.ai/api/v1/chat/completions";
 export const MODELS_URL = "https://openrouter.ai/api/v1/models";
@@ -23,7 +22,8 @@ export type GenerateOneResult = { b64: string; comment: string };
 export type OpenRouterModel = {
   id: string;
   name: string;
-  architecture?: { modality?: string };
+  created?: number;
+  architecture?: { modality?: string; output_modalities?: string[] };
 };
 
 // ---------------------------------------------------------------------------
@@ -74,14 +74,17 @@ export function extractImage(data: {
   return { b64, comment: message.content?.trim() ?? "" };
 }
 
+function hasImageOutput(model: OpenRouterModel): boolean {
+  const outputs = model.architecture?.output_modalities;
+  if (outputs) return outputs.includes("image");
+  return (model.architecture?.modality?.split("->")[1] ?? "").includes("image");
+}
+
+// The live list as the picker shows it: image models only, no routers, and the
+// newest full Google model first so it becomes the default.
 export function filterImageModels(models: OpenRouterModel[]): { id: string; name: string }[] {
-  return models
-    .filter((m) => {
-      if (m.id === "openrouter/auto") return false;
-      const output = m.architecture?.modality?.split("->")[1] ?? "";
-      return output.includes("image");
-    })
-    .map((m) => ({ id: m.id, name: m.name }));
+  const imageModels = models.filter((m) => !m.id.startsWith("openrouter/") && hasImageOutput(m));
+  return sortImageModels(imageModels).map((m) => ({ id: m.id, name: m.name }));
 }
 
 export function buildFallbackOrder(preferred: string, allModels: string[]): string[] {

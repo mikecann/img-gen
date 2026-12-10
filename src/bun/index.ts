@@ -6,6 +6,7 @@ import {
   fetchImageModels,
 } from "./generation.js";
 import { createEventsServer } from "./events.js";
+import { OFFLINE_MODELS, listFallbackModelIds } from "../shared/models.js";
 import * as path from "path";
 import * as fs from "fs";
 import * as crypto from "crypto";
@@ -17,6 +18,10 @@ import * as crypto from "crypto";
 const folderPath = process.env["FOLDER_PATH"] ?? process.cwd();
 const sessionId = crypto.randomUUID();
 const apiKey = process.env["OPENROUTER_API_KEY"];
+
+// Tried in order when a model is rate-limited. Replaced by the newest models
+// once the live list has loaded.
+let fallbackModelIds = MODELS;
 
 // ---------------------------------------------------------------------------
 // Logging
@@ -84,7 +89,7 @@ async function runGeneration(params: GenerateParams) {
             model: params.model,
             apiKey: apiKey ?? "",
           },
-          MODELS,
+          fallbackModelIds,
         );
 
         const imageId = crypto.randomUUID();
@@ -123,12 +128,15 @@ const rpc = BrowserView.defineRPC<ImgGenRPC>({
       getConfig: () => ({ workingDir: folderPath, eventsUrl: urlFor("/events") }),
 
       getModels: async () => {
-        if (!apiKey) return MODELS.map((id) => ({ id, name: id }));
+        if (!apiKey) return OFFLINE_MODELS;
         try {
-          return await fetchImageModels(apiKey);
+          const models = await fetchImageModels(apiKey);
+          if (models.length === 0) return OFFLINE_MODELS;
+          fallbackModelIds = listFallbackModelIds(models);
+          return models;
         } catch (err) {
           console.warn(`getModels failed: ${err}`);
-          return MODELS.map((id) => ({ id, name: id }));
+          return OFFLINE_MODELS;
         }
       },
 

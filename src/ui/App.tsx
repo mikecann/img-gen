@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Electroview } from "electrobun/view";
 import type { ImgGenRPC, SseEvent, ImageModel, GeneratedImage } from "../shared/types.js";
+import { OFFLINE_MODELS, chooseModelId } from "../shared/models.js";
 import { AnnotationModal } from "./AnnotationModal.js";
 
 // ---------------------------------------------------------------------------
@@ -24,12 +25,6 @@ type ChatMessage =
       isGenerating: boolean;
       error?: string;
     };
-
-const FALLBACK_MODELS: ImageModel[] = [
-  { id: "google/gemini-3.1-flash-image-preview", name: "Gemini 3.1 Flash Image" },
-  { id: "google/gemini-2.5-flash-image", name: "Gemini 2.5 Flash Image" },
-  { id: "google/gemini-3-pro-image-preview", name: "Gemini 3 Pro Image" },
-];
 
 const ASPECT_RATIOS = [
   { label: "auto", value: "auto" },
@@ -201,8 +196,8 @@ export function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [prompt, setPrompt] = useState("");
   const [attachedImage, setAttachedImage] = useState<{ dataUrl: string; name: string } | null>(null);
-  const [models, setModels] = useState<ImageModel[]>(FALLBACK_MODELS);
-  const [model, setModel] = useState(FALLBACK_MODELS[0].id);
+  const [models, setModels] = useState<ImageModel[]>(OFFLINE_MODELS);
+  const [model, setModel] = useState(OFFLINE_MODELS[0].id);
   const [aspectRatio, setAspectRatio] = useState("auto");
   const [imageSize, setImageSize] = useState("auto");
   const [variations, setVariations] = useState(1);
@@ -219,6 +214,8 @@ export function App() {
   // The job that owns isGenerating, and a guard set before handleSend's first await.
   const currentJobRef = useRef<string | null>(null);
   const sendingRef = useRef(false);
+  // Set once the user chooses a model, so the live list doesn't move them off it.
+  const isModelPickedRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -229,8 +226,8 @@ export function App() {
     rpc.request.getModels().then((list) => {
       if (list.length > 0) {
         setModels(list);
-        // Keep the default (or a model picked while the list loaded) when it's offered.
-        setModel((current) => (list.some((m) => m.id === current) ? current : list[0].id));
+        // The list arrives newest first, so the default follows new releases.
+        setModel((current) => chooseModelId(current, list, isModelPickedRef.current));
       }
     });
 
@@ -422,7 +419,10 @@ export function App() {
         </div>
         <select
           value={model}
-          onChange={(e) => setModel(e.target.value)}
+          onChange={(e) => {
+            isModelPickedRef.current = true;
+            setModel(e.target.value);
+          }}
           style={selectStyle}
         >
           {models.map((m) => (

@@ -35,6 +35,8 @@ repo.
 
 - `src/bun/generation.ts`: testable generation logic and OpenRouter attribution.
 - `src/bun/index.ts`: Electrobun window, RPC, temporary images and downloads.
+- `src/shared/models.ts`: which model the app starts on and falls back to,
+  from OpenRouter's live list. Shared by the Bun side and the UI.
 - `src/bun/events.ts`: local HTTP server and the SSE stream the UI listens to.
 - `src/ui/`: React UI and annotation tools.
 - `tests/`: mocked generation tests and disposable launcher/installer checks.
