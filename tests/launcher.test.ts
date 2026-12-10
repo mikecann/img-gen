@@ -49,6 +49,39 @@ if [[ "$*" == 'run build:dev' ]]; then mkdir -p build; fi
     ]);
   });
 
+  it("signs Electrobun's command line tool when macOS would refuse to run it", () => {
+    const cliDir = join(repo, "node_modules", "electrobun", "bin");
+    mkdirSync(cliDir, { recursive: true });
+    writeFileSync(join(cliDir, "electrobun"), "unsigned");
+    // A fake codesign: --verify fails until the file has been signed.
+    writeFileSync(join(bin, "codesign"), `#!/usr/bin/env bash
+printf 'codesign %s\\n' "$*" >> "$CAPTURE"
+if [[ "$1" == '--verify' ]]; then [[ -f "$2.signed" ]]; exit $?; fi
+touch "\${!#}.signed"
+`);
+    chmodSync(join(bin, "codesign"), 0o755);
+    for (let i = 0; i < 2; i++) expect(run("img-gen", [folder]).exitCode).toBe(0);
+    const lines = readFileSync(join(temp, "capture"), "utf8").trim().split("\n");
+    expect(lines).toEqual([
+      "codesign --verify node_modules/electrobun/bin/electrobun",
+      "codesign --force --sign - node_modules/electrobun/bin/electrobun",
+      `run build:dev|${repo}|${folder}|repo-test-key`,
+      `run dev|${repo}|${folder}|repo-test-key`,
+      "codesign --verify node_modules/electrobun/bin/electrobun",
+      `run dev|${repo}|${folder}|repo-test-key`,
+    ]);
+  });
+
+  it("stops with an error when the build produces nothing", () => {
+    writeFileSync(join(bin, "bun"), `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$CAPTURE"
+`);
+    const result = run("img-gen", [folder]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("build");
+    expect(readFileSync(join(temp, "capture"), "utf8").trim().split("\n")).toEqual(["run build:dev", "run build:dev"]);
+  });
+
   it("rejects a missing or invalid output folder before running Bun", () => {
     expect(run("img-gen", []).exitCode).toBe(1);
     expect(run("img-gen", [join(temp, "not-a-folder")]).exitCode).toBe(1);

@@ -25,7 +25,31 @@ if [[ -f "$SCRIPT_DIR/.env" ]]; then
 fi
 
 cd "$SCRIPT_DIR"
+
+# macOS kills Electrobun 1.18's command line tool, because the signature on the
+# downloaded copy doesn't verify. Electrobun's wrapper hides that and exits 0,
+# so nothing builds and no window opens. Signing the copies here lets them run.
+sign_electrobun_cli() {
+  command -v codesign >/dev/null 2>&1 || return 0
+  local cli
+  for cli in node_modules/electrobun/bin/electrobun node_modules/electrobun/.cache/electrobun; do
+    if [[ -f "$cli" ]] && ! codesign --verify "$cli" 2>/dev/null; then
+      codesign --force --sign - "$cli" 2>/dev/null || true
+    fi
+  done
+}
+
+sign_electrobun_cli
 if [[ ! -d build ]]; then
   bun run build:dev
+  if [[ ! -d build ]]; then
+    # The first build downloads the command line tool, so it may only now need signing.
+    sign_electrobun_cli
+    bun run build:dev
+  fi
+  if [[ ! -d build ]]; then
+    echo "Error: the build produced nothing. Run 'bun run build:dev' in $SCRIPT_DIR to see why." >&2
+    exit 1
+  fi
 fi
 exec bun run dev
