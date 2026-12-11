@@ -27,7 +27,9 @@ repo.
 - `install.ps1` runs this repo's `deps.ps1`; `-SkipDeps` skips that step.
 - Keep the shared Mike's Tools submenu. Add or remove only the `ImgGen` verb.
   Existing source edits do not need reinstalling, but moving the clone or changing
-  installer registrations does.
+  installer registrations does. Both launchers rebuild the app on the next launch
+  when anything under `src`, `electrobun.config.ts`, `package.json` or `bun.lock`
+  is newer than `build/.built`.
 - Test PowerShell scripts with PowerShell and the Windows launcher through
   `wscript.exe`. A parse check on macOS cannot prove Explorer or WebView2 works.
 

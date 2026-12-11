@@ -71,7 +71,7 @@ On macOS:
 img-gen /path/to/images
 ```
 
-The first launch builds the app. Later launches reuse the build.
+The first launch builds the app. Later launches reuse the build, and rebuild by themselves when the source has changed, like after a `git pull`.
 
 Type a prompt and press Enter or click **Generate**. Shift+Enter adds a new line. You can attach a reference image, choose a model, aspect ratio and image size, and request one to four variations.
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -47,6 +47,36 @@ if [[ "$*" == 'run build:dev' ]]; then mkdir -p build; fi
       `run dev|${repo}|${folder}|repo-test-key`,
       `run dev|${repo}|${folder}|repo-test-key`,
     ]);
+  });
+
+  function setModifiedSecondsAgo(path: string, seconds: number) {
+    const time = new Date(Date.now() - seconds * 1000);
+    utimesSync(path, time, time);
+  }
+
+  function launchAndListBunCalls(): string[] {
+    rmSync(join(temp, "capture"), { force: true });
+    expect(run("img-gen", [folder]).exitCode).toBe(0);
+    return readFileSync(join(temp, "capture"), "utf8").trim().split("\n").map((line) => line.split("|")[0]);
+  }
+
+  it("rebuilds when the source has changed since the last build", () => {
+    mkdirSync(join(repo, "src"));
+    writeFileSync(join(repo, "src", "app.ts"), "source");
+    setModifiedSecondsAgo(join(repo, "src", "app.ts"), 60);
+    expect(launchAndListBunCalls()).toEqual(["run build:dev", "run dev"]);
+    expect(launchAndListBunCalls()).toEqual(["run dev"]);
+
+    setModifiedSecondsAgo(join(repo, "build", ".built"), 30);
+    setModifiedSecondsAgo(join(repo, "src", "app.ts"), 0);
+    expect(launchAndListBunCalls()).toEqual(["run build:dev", "run dev"]);
+    expect(launchAndListBunCalls()).toEqual(["run dev"]);
+  });
+
+  it("rebuilds a build made before the launcher kept track", () => {
+    mkdirSync(join(repo, "build"));
+    expect(launchAndListBunCalls()).toEqual(["run build:dev", "run dev"]);
+    expect(existsSync(join(repo, "build", ".built"))).toBe(true);
   });
 
   it("signs Electrobun's command line tool when macOS would refuse to run it", () => {

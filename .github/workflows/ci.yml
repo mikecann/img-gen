@@ -41,3 +41,6 @@ jobs:
       - name: Check installer helpers
         shell: pwsh
         run: ./tests/installer.test.ps1
+      - name: Check the Windows launcher
+        shell: pwsh
+        run: ./tests/launcher.test.ps1
